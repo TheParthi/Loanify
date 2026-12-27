@@ -160,6 +160,6 @@ Frontend runs on: http://localhost:3000
 ✅ **Features**: All Requirements Implemented
 ✅ **UI/UX**: Bank-grade Professional Design
 
-Older version of the site: https://loanifynbfc.netlify.app/ (it needs a local backend for some pages, and its company details, licence and customer numbers are fictional).
+Earlier address, now showing the same demo: https://loanifynbfc.netlify.app/
 
 
