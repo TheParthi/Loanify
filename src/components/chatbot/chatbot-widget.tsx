@@ -61,7 +61,7 @@ const getLoanResponse = (message: string): string => {
   
   // Contact and support
   if (lowerMessage.includes('contact') || lowerMessage.includes('support') || lowerMessage.includes('help') || lowerMessage.includes('call')) {
-    return `📞 **Contact Our Experts**\n\n**Phone:** 1800-123-LOAN (5626)\n**Email:** support@loanify.com\n**WhatsApp:** +91 98765-43210\n\n**Office Hours:**\n• Mon-Fri: 9 AM - 7 PM\n• Saturday: 9 AM - 5 PM\n• 24/7 online support\n\n**Coimbatore Offices:**\n• RS Puram (Head Office)\n• Peelamedu, Gandhipuram\n\n**We're here to help!** 🤝`;
+    return `📞 **Contact Our Experts**\n\n**Phone:** not a real phone line\n**Email:** support@loanify.com\n**WhatsApp:** no phone line\n\n**Office Hours:**\n• Mon-Fri: 9 AM - 7 PM\n• Saturday: 9 AM - 5 PM\n• 24/7 online support\n\n**Coimbatore Offices:**\n• RS Puram (Head Office)\n• Peelamedu, Gandhipuram\n\n**We're here to help!** 🤝`;
   }
   
   // Default response for loan-related queries
@@ -153,7 +153,7 @@ export function ChatbotWidget() {
       const errorMessage: Message = {
         id: (Date.now() + 1).toString(),
         type: 'bot',
-        content: '🔧 **Technical Issue**\n\nSorry, I encountered an error. Please try again or contact our support team at 1800-123-LOAN.\n\n**Alternative ways to reach us:**\n• Email: support@loanify.com\n• WhatsApp: +91 98765-43210\n\nWe\'re here to help! 🤝',
+        content: '🔧 **Technical Issue**\n\nSorry, I encountered an error. Please try again or contact our support team at not a real phone line.\n\n**Alternative ways to reach us:**\n• Email: support@loanify.com\n• WhatsApp: no phone line\n\nWe\'re here to help! 🤝',
         timestamp: new Date()
       };
       setMessages(prev => [...prev, errorMessage]);

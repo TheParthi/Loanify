@@ -1,11 +1,13 @@
-import type {Metadata} from 'next';
+import type { Metadata } from 'next';
 import './globals.css';
-import { Toaster } from "@/components/ui/toaster"
+import { Toaster } from '@/components/ui/toaster';
 import { LoanifyChatWidget } from '@/components/chat/loanify-chat-widget';
+import { DemoBanner } from '@/components/site-shell';
 
 export const metadata: Metadata = {
-  title: 'Loanify - Simplify Loan Approvals with Intelligence',
-  description: 'Simplify Loan Approvals with Intelligence',
+  title: 'Loanify, a student project demo',
+  description: 'A student project showing how an online loan check could work. Not a lender.',
+  robots: { index: false, follow: false },
 };
 
 export default function RootLayout({
@@ -15,12 +17,8 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-      </head>
       <body className="font-body antialiased">
+        <DemoBanner />
         {children}
         <Toaster />
         <LoanifyChatWidget />

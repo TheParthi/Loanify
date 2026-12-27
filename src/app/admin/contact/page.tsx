@@ -74,7 +74,7 @@ export default function ContactPage() {
                   </div>
                   <div>
                     <p className="font-medium text-slate-900">Phone Support</p>
-                    <p className="text-sm text-slate-600">+91-98765-43210</p>
+                    <p className="text-sm text-slate-600">no phone line</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-3">
@@ -83,7 +83,7 @@ export default function ContactPage() {
                   </div>
                   <div>
                     <p className="font-medium text-slate-900">Office Address</p>
-                    <p className="text-sm text-slate-600">Loanify Technologies Pvt Ltd<br />Mumbai, Maharashtra, India</p>
+                    <p className="text-sm text-slate-600">Student project, no office</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-3">

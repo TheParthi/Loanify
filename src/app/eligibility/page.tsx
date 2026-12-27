@@ -1,778 +1,116 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Progress } from '@/components/ui/progress';
-import { Download, Share2, CheckCircle, AlertCircle, XCircle, ArrowLeft } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
-import Image from 'next/image';
+import { useSearchParams } from 'next/navigation';
+import { OutcomeCard } from '@/components/outcome-card';
+import { PageTitle, SitePage } from '@/components/site-shell';
+import { field, panel, primaryButton, secondaryButton, section } from '@/lib/ui';
+import { addApplication, type DemoApplication } from '@/lib/demo-store';
+import { LOAN_TYPES, type EligibilityForm } from '@/lib/loan-rules';
 
-interface EligibilityForm {
-  name: string;
-  mobile: string;
-  age: string;
-  income: string;
-  employmentType: string;
-  requestedAmount: string;
-  tenure: string;
-  creditScore?: string;
-}
+const EMPTY: EligibilityForm = { name: '', age: '', income: '', employmentType: '', requestedAmount: '', tenure: '', creditScore: '', loanType: 'personal' };
+const SAMPLE: EligibilityForm = { name: 'Sample person', age: '32', income: '85000', employmentType: 'salaried', requestedAmount: '600000', tenure: '36', creditScore: '765', loanType: 'personal' };
 
-interface EligibilityResult {
-  eligibilityPercentage: number;
-  status: 'APPROVED' | 'REJECTED' | 'REVIEW_REQUIRED';
-  aiReport: string;
-  referenceId: string;
-  recommendedAmount?: number;
-  interestRate?: number;
-  emi?: number;
-}
+const NUMBERS: { key: keyof EligibilityForm; label: string; min: number; max: number }[] = [
+  { key: 'age', label: 'Age in years', min: 1, max: 120 },
+  { key: 'income', label: 'Monthly income (₹)', min: 1, max: 100000000 },
+  { key: 'requestedAmount', label: 'Loan amount (₹)', min: 1, max: 1000000000 },
+  { key: 'creditScore', label: 'Credit score (300 to 900)', min: 300, max: 900 },
+];
 
-export default function EligibilityPage() {
-  const [form, setForm] = useState<EligibilityForm>({
-    name: '',
-    mobile: '',
-    age: '',
-    income: '',
-    employmentType: '',
-    requestedAmount: '',
-    tenure: '',
-    creditScore: ''
-  });
-  
-  const [result, setResult] = useState<EligibilityResult | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [progress, setProgress] = useState(0);
+function EligibilityContent() {
+  const params = useSearchParams();
+  const [form, setForm] = useState(EMPTY);
+  const [app, setApp] = useState<DemoApplication | null>(null);
 
-  const handleInputChange = (field: keyof EligibilityForm, value: string) => {
-    setForm(prev => ({ ...prev, [field]: value }));
-  };
+  useEffect(() => {
+    const type = params.get('type');
+    if (type && LOAN_TYPES[type]) setForm((f) => ({ ...f, loanType: type }));
+  }, [params]);
 
-  const checkEligibility = async () => {
-    setLoading(true);
-    setProgress(0);
-    
-    const progressInterval = setInterval(() => {
-      setProgress(prev => Math.min(prev + 15, 90));
-    }, 300);
+  const set = (key: keyof EligibilityForm, value: string) => setForm((f) => ({ ...f, [key]: value }));
 
-    try {
-      // Try backend first
-      const customerResponse = await fetch('http://localhost:8081/register', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: form.name,
-          email: `${form.name.toLowerCase().replace(/\s+/g, '.')}@email.com`,
-          phone: form.mobile,
-          city: 'Mumbai',
-          salary: parseInt(form.income)
-        })
-      });
-      
-      if (!customerResponse.ok) throw new Error('Backend unavailable');
-      const customerData = await customerResponse.json();
-      
-      const loanResponse = await fetch('http://localhost:8081/loan/apply', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          customerId: customerData.customerId,
-          loanAmount: parseInt(form.requestedAmount),
-          loanType: 'personal'
-        })
-      });
-      
-      if (!loanResponse.ok) throw new Error('Backend unavailable');
-      const aiResult = await loanResponse.json();
-      
-      clearInterval(progressInterval);
-      setProgress(100);
-      
-      setTimeout(() => {
-        if (aiResult.page_transition === 'go_to_upload_page') {
-          window.location.href = `/upload?loanId=${aiResult.loanId}`;
-          return;
-        }
-        
-        if (aiResult.page_transition === 'go_to_sanction_letter') {
-          window.location.href = `/result?loanId=${aiResult.loanId}&status=approved`;
-          return;
-        }
-        
-        if (aiResult.page_transition === 'go_to_rejection_page') {
-          window.location.href = `/result?loanId=${aiResult.loanId}&status=rejected`;
-          return;
-        }
-        
-        setResult({
-          eligibilityPercentage: aiResult.eligibilityScore || 0,
-          status: aiResult.status === 'approved' ? 'APPROVED' : aiResult.status === 'rejected' ? 'REJECTED' : 'REVIEW_REQUIRED',
-          aiReport: `AI DECISION ENGINE REPORT\n\nApplicant: ${form.name}\nReference ID: ${aiResult.loanId}\nStatus: ${aiResult.status?.toUpperCase()}\n\nAI Analysis: ${aiResult.message || aiResult.reason || 'Processing complete'}\n\nGenerated by Loanify AI Decision Engine`,
-          referenceId: aiResult.loanId,
-          recommendedAmount: parseInt(form.requestedAmount),
-          interestRate: 10.5,
-          emi: calculateEMI(parseInt(form.requestedAmount), parseInt(form.tenure), 10.5)
-        });
-        setLoading(false);
-      }, 800);
-      
-    } catch (error) {
-      clearInterval(progressInterval);
-      console.log('Backend unavailable, using AI fallback logic');
-      
-      // Use local AI logic as fallback
-      setTimeout(() => {
-        setProgress(100);
-        const eligibilityResult = calculateEligibility(form);
-        setResult(eligibilityResult);
-        setLoading(false);
-      }, 1500);
-    }
-  };
-
-  const calculateEligibility = (data: EligibilityForm): EligibilityResult => {
-    const income = parseInt(data.income);
-    const requestedAmount = parseInt(data.requestedAmount);
-    const age = parseInt(data.age);
-    const creditScore = data.creditScore ? parseInt(data.creditScore) : 650;
-    const tenure = parseInt(data.tenure);
-    
-    // RBI Guidelines Implementation
-    const analysis = {
-      debtToIncomeRatio: 0,
-      creditScoreCategory: '',
-      ageCategory: '',
-      employmentStability: '',
-      loanToIncomeRatio: 0,
-      riskCategory: '',
-      eligibilityFactors: [] as string[],
-      rejectionReasons: [] as string[]
-    };
-    
-    // 1. Debt-to-Income Ratio (RBI: Max 50% for unsecured loans)
-    const monthlyEMI = calculateEMI(requestedAmount, tenure, 12); // Assume 12% for calculation
-    analysis.debtToIncomeRatio = (monthlyEMI / income) * 100;
-    
-    // 2. Loan-to-Income Ratio (RBI: Max 10x annual income for personal loans)
-    analysis.loanToIncomeRatio = requestedAmount / (income * 12);
-    
-    // 3. Credit Score Assessment (CIBIL/RBI Standards)
-    if (creditScore >= 750) {
-      analysis.creditScoreCategory = 'Excellent (750+)';
-      analysis.eligibilityFactors.push('Excellent credit history');
-    } else if (creditScore >= 700) {
-      analysis.creditScoreCategory = 'Good (700-749)';
-      analysis.eligibilityFactors.push('Good credit profile');
-    } else if (creditScore >= 650) {
-      analysis.creditScoreCategory = 'Fair (650-699)';
-      analysis.eligibilityFactors.push('Acceptable credit score');
-    } else if (creditScore >= 600) {
-      analysis.creditScoreCategory = 'Poor (600-649)';
-      analysis.rejectionReasons.push('Below standard credit score');
-    } else {
-      analysis.creditScoreCategory = 'Very Poor (<600)';
-      analysis.rejectionReasons.push('Inadequate credit history');
-    }
-    
-    // 4. Age Factor (RBI: 21-65 years)
-    if (age < 21) {
-      analysis.ageCategory = 'Below minimum age';
-      analysis.rejectionReasons.push('Applicant below minimum age (21 years)');
-    } else if (age >= 21 && age <= 30) {
-      analysis.ageCategory = 'Young Professional (21-30)';
-      analysis.eligibilityFactors.push('Young professional category');
-    } else if (age >= 31 && age <= 45) {
-      analysis.ageCategory = 'Prime Working Age (31-45)';
-      analysis.eligibilityFactors.push('Prime working age group');
-    } else if (age >= 46 && age <= 58) {
-      analysis.ageCategory = 'Senior Professional (46-58)';
-      analysis.eligibilityFactors.push('Experienced professional');
-    } else if (age >= 59 && age <= 65) {
-      analysis.ageCategory = 'Pre-Retirement (59-65)';
-      analysis.rejectionReasons.push('Approaching retirement age');
-    } else {
-      analysis.ageCategory = 'Above maximum age';
-      analysis.rejectionReasons.push('Applicant above maximum age (65 years)');
-    }
-    
-    // 5. Employment Stability
-    if (data.employmentType === 'salaried') {
-      analysis.employmentStability = 'Stable - Salaried Employment';
-      analysis.eligibilityFactors.push('Stable salaried employment');
-    } else if (data.employmentType === 'self-employed') {
-      analysis.employmentStability = 'Variable - Self Employed';
-      analysis.eligibilityFactors.push('Self-employed with variable income');
-    } else {
-      analysis.employmentStability = 'Other Employment Type';
-    }
-    
-    // RBI Compliance Checks
-    if (analysis.debtToIncomeRatio > 50) {
-      analysis.rejectionReasons.push(`EMI-to-Income ratio (${analysis.debtToIncomeRatio.toFixed(1)}%) exceeds RBI limit of 50%`);
-    }
-    
-    if (analysis.loanToIncomeRatio > 10) {
-      analysis.rejectionReasons.push(`Loan amount exceeds 10x annual income (RBI guideline)`);
-    }
-    
-    if (income < 25000) {
-      analysis.rejectionReasons.push('Monthly income below minimum threshold (₹25,000)');
-    }
-    
-    if (requestedAmount < 50000) {
-      analysis.rejectionReasons.push('Loan amount below minimum limit (₹50,000)');
-    }
-    
-    if (requestedAmount > 4000000) {
-      analysis.rejectionReasons.push('Loan amount exceeds maximum limit (₹40,00,000)');
-    }
-    
-    // Risk Categorization
-    if (analysis.rejectionReasons.length > 0) {
-      analysis.riskCategory = 'High Risk - Not Eligible';
-    } else if (creditScore >= 750 && analysis.debtToIncomeRatio <= 30 && income >= 75000) {
-      analysis.riskCategory = 'Low Risk - Premium Customer';
-    } else if (creditScore >= 700 && analysis.debtToIncomeRatio <= 40) {
-      analysis.riskCategory = 'Medium Risk - Standard Customer';
-    } else {
-      analysis.riskCategory = 'High Risk - Requires Review';
-    }
-    
-    // Final Decision
-    let status: 'APPROVED' | 'REJECTED' | 'REVIEW_REQUIRED';
-    let eligibilityPercentage: number;
-    let interestRate: number;
-    let recommendedAmount: number;
-    
-    if (analysis.rejectionReasons.length > 0) {
-      status = 'REJECTED';
-      eligibilityPercentage = 0;
-      interestRate = 0;
-      recommendedAmount = 0;
-    } else if (analysis.riskCategory === 'Low Risk - Premium Customer') {
-      status = 'APPROVED';
-      eligibilityPercentage = 95;
-      interestRate = 10.5;
-      recommendedAmount = requestedAmount;
-    } else if (analysis.riskCategory === 'Medium Risk - Standard Customer') {
-      status = 'APPROVED';
-      eligibilityPercentage = 80;
-      interestRate = 12.5;
-      recommendedAmount = Math.min(requestedAmount, income * 60); // 5 years income
-    } else {
-      status = 'REVIEW_REQUIRED';
-      eligibilityPercentage = 60;
-      interestRate = 15.5;
-      recommendedAmount = Math.min(requestedAmount * 0.7, income * 36); // 3 years income
-    }
-    
-    const referenceId = `LF${Date.now().toString().slice(-8)}`;
-    const aiReport = generateDetailedAIReport(data, analysis, eligibilityPercentage, status, interestRate, recommendedAmount);
-    
-    return {
-      eligibilityPercentage,
-      status,
-      aiReport,
-      referenceId,
-      recommendedAmount,
-      interestRate,
-      emi: recommendedAmount > 0 ? calculateEMI(recommendedAmount, tenure, interestRate) : 0
-    };
-  };
-
-  const generateDetailedAIReport = (data: EligibilityForm, analysis: any, score: number, status: string, interestRate: number, recommendedAmount: number): string => {
-    const currentDate = new Date();
-    const reportId = `RPT${Date.now().toString().slice(-6)}`;
-    
-    return `═══════════════════════════════════════════════════════════════
-                    LOANIFY NBFC LIMITED
-                 AI-POWERED LOAN ELIGIBILITY REPORT
-                    (RBI Licensed NBFC-ND-SI)
-═══════════════════════════════════════════════════════════════
-
-REPORT DETAILS:
-├─ Report ID: ${reportId}
-├─ Reference ID: LF${Date.now().toString().slice(-8)}
-├─ Generated: ${currentDate.toLocaleString('en-IN')}
-├─ Assessment Engine: Loanify AI Decision Engine v2.1
-└─ Compliance: RBI Guidelines 2024
-
-APPLICANT INFORMATION:
-├─ Full Name: ${data.name}
-├─ Mobile: ${data.mobile}
-├─ Age: ${data.age} years (${analysis.ageCategory})
-├─ Employment: ${analysis.employmentStability}
-└─ Monthly Income: ₹${parseInt(data.income).toLocaleString()}
-
-LOAN APPLICATION DETAILS:
-├─ Requested Amount: ₹${parseInt(data.requestedAmount).toLocaleString()}
-├─ Tenure: ${data.tenure} months
-├─ Loan Type: Personal Loan (Unsecured)
-└─ Purpose: General Purpose
-
-═══════════════════════════════════════════════════════════════
-                        RBI COMPLIANCE ANALYSIS
-═══════════════════════════════════════════════════════════════
-
-CREDIT ASSESSMENT:
-├─ Credit Score: ${data.creditScore || 'To be verified'} (${analysis.creditScoreCategory})
-├─ Credit History: ${(parseInt(data.creditScore || '0') || 0) >= 700 ? 'Satisfactory' : 'Requires Review'}
-└─ CIBIL Status: ${(parseInt(data.creditScore || '0') || 0) >= 650 ? 'Eligible' : 'Below Standard'}
-
-FINANCIAL RATIOS (RBI Guidelines):
-├─ EMI-to-Income Ratio: ${analysis.debtToIncomeRatio.toFixed(2)}% (Max: 50%)
-├─ Loan-to-Income Ratio: ${analysis.loanToIncomeRatio.toFixed(2)}x (Max: 10x)
-├─ Annual Income: ₹${(parseInt(data.income) * 12).toLocaleString()}
-└─ Risk Category: ${analysis.riskCategory}
-
-ELIGIBILITY FACTORS:
-${analysis.eligibilityFactors.map((factor: string) => `✓ ${factor}`).join('\n')}
-
-${analysis.rejectionReasons.length > 0 ? `REJECTION REASONS:
-${analysis.rejectionReasons.map((reason: string) => `✗ ${reason}`).join('\n')}` : ''}
-
-═══════════════════════════════════════════════════════════════
-                           FINAL DECISION
-═══════════════════════════════════════════════════════════════
-
-ELIGIBILITY STATUS: ${status}
-ELIGIBILITY SCORE: ${score}%
-
-${status === 'APPROVED' ? `APPROVED LOAN TERMS:
-├─ Sanctioned Amount: ₹${recommendedAmount.toLocaleString()}
-├─ Interest Rate: ${interestRate}% per annum
-├─ Processing Fee: 2% + GST (Max ₹25,000)
-├─ Tenure: ${data.tenure} months
-├─ Monthly EMI: ₹${calculateEMI(recommendedAmount, parseInt(data.tenure), interestRate).toLocaleString()}
-├─ Total Interest: ₹${(calculateEMI(recommendedAmount, parseInt(data.tenure), interestRate) * parseInt(data.tenure) - recommendedAmount).toLocaleString()}
-└─ Total Payable: ₹${(calculateEMI(recommendedAmount, parseInt(data.tenure), interestRate) * parseInt(data.tenure)).toLocaleString()}
-
-NEXT STEPS:
-1. Visit nearest branch with required documents
-2. Complete KYC and income verification
-3. Sign loan agreement and NACH mandate
-4. Loan disbursal within 24-48 hours` : status === 'REVIEW_REQUIRED' ? `MANUAL REVIEW REQUIRED:
-├─ Recommended Amount: ₹${recommendedAmount.toLocaleString()}
-├─ Proposed Rate: ${interestRate}% per annum
-└─ Additional documentation may be required
-
-NEXT STEPS:
-1. Submit additional income documents
-2. Provide co-applicant details (if applicable)
-3. Branch manager review and approval` : `APPLICATION NOT APPROVED:
-The application does not meet current lending criteria.
-Please contact our customer service for alternative options.`}
-
-═══════════════════════════════════════════════════════════════
-                         IMPORTANT NOTES
-═══════════════════════════════════════════════════════════════
-
-• This is a preliminary assessment based on information provided
-• Final approval subject to document verification and credit check
-• Interest rates are indicative and may vary based on final assessment
-• All loans are subject to RBI guidelines and company policies
-• Processing fee and other charges as per current rate card
-• Loan agreement terms and conditions will apply
-
-COMPLIANCE STATEMENT:
-├─ RBI License: NBFC-ND-SI N-14.03268
-├─ CIN: U65923MH2020PLC123456
-├─ CRISIL Rating: A+ (Stable Outlook)
-└─ ISO 27001:2013 Certified
-
-CUSTOMER CARE:
-├─ Toll Free: 1800-123-LOAN (5626)
-├─ Email: support@loanify.com
-├─ Website: www.loanify.com
-└─ Grievance: grievance@loanify.com
-
-═══════════════════════════════════════════════════════════════
-                    ** CONFIDENTIAL DOCUMENT **
-        This report is generated by AI and is for the sole use of
-                    the applicant and Loanify NBFC
-═══════════════════════════════════════════════════════════════
-
-Digital Signature: AI_ENGINE_${Date.now()}
-Watermark: LOANIFY_NBFC_OFFICIAL_REPORT_${reportId}
-Generated by: Loanify AI Decision Engine v2.1`;
-  };
-
-  const calculateEMI = (amount: number, tenure: number, rate: number): number => {
-    const monthlyRate = rate / 12 / 100;
-    const emi = (amount * monthlyRate * Math.pow(1 + monthlyRate, tenure)) / 
-                (Math.pow(1 + monthlyRate, tenure) - 1);
-    return Math.round(emi);
-  };
-
-  const downloadPDF = async () => {
-    if (!result) return;
-    
-    try {
-      // Try backend first
-      const response = await fetch(`http://localhost:8081/report/${result.referenceId}`);
-      if (response.ok) {
-        const blob = await response.blob();
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = `Loanify_Report_${result.referenceId}.pdf`;
-        link.click();
-        URL.revokeObjectURL(url);
-        return;
-      }
-    } catch (error) {
-      console.log('Backend unavailable, generating professional PDF');
-    }
-
-    // Use professional PDF generator
-    const { generateProfessionalReport } = await import('@/lib/pdf-generator');
-    
-    const applicantData = {
-      referenceId: result.referenceId,
-      name: form.name,
-      email: `${form.name.toLowerCase().replace(/\s+/g, '.')}@email.com`,
-      mobile: form.mobile,
-      age: form.age,
-      employmentType: form.employmentType,
-      income: parseInt(form.income),
-      requestedAmount: form.requestedAmount,
-      tenure: form.tenure,
-      creditScore: parseInt(form.creditScore || '650'),
-      status: result.status.toLowerCase(),
-      eligibilityPercentage: result.eligibilityPercentage,
-      recommendedAmount: result.recommendedAmount,
-      interestRate: result.interestRate,
-      emi: result.emi,
-      aiReport: result.aiReport,
-      applicationDate: new Date().toISOString(),
-      loanType: 'Personal Loan'
-    };
-    
-    generateProfessionalReport(applicantData);
-  };
-
-  const shareReference = () => {
-    if (!result) return;
-    
-    const shareText = `My loan eligibility reference: ${result.referenceId}\nEligibility: ${result.eligibilityPercentage}%\nGenerated by Loanify NBFC`;
-    
-    if (navigator.share) {
-      navigator.share({
-        title: 'Loan Eligibility Reference',
-        text: shareText
-      });
-    } else {
-      navigator.clipboard.writeText(shareText);
-      alert('Reference ID copied to clipboard!');
-    }
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setApp(addApplication({ ...form, name: form.name.trim() || 'Unnamed' }));
+    setTimeout(() => document.getElementById('outcome')?.focus(), 0);
   };
 
   return (
-    <div className="min-h-screen" style={{ background: 'linear-gradient(135deg, #F4F6F8 0%, #E8F4FD 100%)' }}>
-      {/* Header */}
-      <header className="bg-white shadow-sm border-b">
-        <div className="container mx-auto px-6 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <Link href="/" className="flex items-center gap-2 text-blue-600 hover:text-blue-700">
-                <ArrowLeft className="h-5 w-5" />
-                <span>Back to Home</span>
-              </Link>
-            </div>
-            <div className="flex items-center gap-3">
-              <Image 
-                src="https://i.postimg.cc/MGyDGd6p/Create-a-modern-minimalist-logo-icon-for-a-fintech-AI-platform-focused-on-smart-loan-approvals-and.png"
-                alt="Loanify Logo"
-                width={40}
-                height={40}
-                className="w-10 h-10 object-contain"
-              />
-              <div>
-                <h1 className="text-xl font-bold" style={{ color: '#1E1E1E' }}>Loanify NBFC</h1>
-                <p className="text-sm" style={{ color: '#C9D1D9' }}>Eligibility Check</p>
+    <div className={section}>
+      <PageTitle title="Eligibility check">Enter made-up details. Six example rules run in your browser and nothing is sent anywhere.</PageTitle>
+      <div className="grid items-start gap-8 lg:grid-cols-2">
+        <form onSubmit={submit} className={panel}>
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-2xl font-bold text-[#1E1E1E]">Details</h2>
+            <button type="button" onClick={() => setForm({ ...SAMPLE, loanType: form.loanType })} className={secondaryButton}>Fill with sample details</button>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="font-medium text-slate-800">
+              A made-up name
+              <input required maxLength={60} autoComplete="off" value={form.name} onChange={(e) => set('name', e.target.value)} className={field} />
+            </label>
+            <label className="font-medium text-slate-800">
+              Loan type
+              <select value={form.loanType} onChange={(e) => set('loanType', e.target.value)} className={field}>
+                {Object.entries(LOAN_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              </select>
+            </label>
+            {NUMBERS.map((n) => (
+              <label key={n.key} className="font-medium text-slate-800">
+                {n.label}
+                <input required type="number" inputMode="numeric" step={1} min={n.min} max={n.max} value={form[n.key]} onChange={(e) => set(n.key, e.target.value)} className={field} />
+              </label>
+            ))}
+            <label className="font-medium text-slate-800">
+              Work
+              <select required value={form.employmentType} onChange={(e) => set('employmentType', e.target.value)} className={field}>
+                <option value="">Choose one</option>
+                <option value="salaried">Salaried</option>
+                <option value="self-employed">Self-employed</option>
+                <option value="business">Business owner</option>
+                <option value="professional">Professional</option>
+              </select>
+            </label>
+            <label className="font-medium text-slate-800">
+              Length
+              <select required value={form.tenure} onChange={(e) => set('tenure', e.target.value)} className={field}>
+                <option value="">Choose one</option>
+                {[12, 24, 36, 48, 60, 84].map((m) => <option key={m} value={m}>{m} months</option>)}
+              </select>
+            </label>
+          </div>
+          <button type="submit" className={`${primaryButton} mt-6 w-full`}>Run the check</button>
+        </form>
+
+        <div id="outcome" tabIndex={-1} aria-live="polite" className="scroll-mt-28 outline-none">
+          {app ? (
+            <>
+              <OutcomeCard app={app} />
+              <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+                <Link href={`/upload?id=${app.id}`} className={secondaryButton}>Add sample documents</Link>
+                <Link href="/login" className={secondaryButton}>See it as an admin</Link>
               </div>
+            </>
+          ) : (
+            <div className={panel}>
+              <h2 className="text-2xl font-bold text-[#1E1E1E]">Outcome</h2>
+              <p className="mt-2 text-slate-600">Run a check to see each rule, whether it passed, and an example monthly payment.</p>
             </div>
-            <div className="w-20"></div>
-          </div>
-        </div>
-      </header>
-
-      <div className="py-8">
-        <div className="container mx-auto px-4 max-w-6xl">
-          <div className="text-center mb-8">
-            <h1 className="text-4xl font-bold mb-4" style={{ color: '#1E1E1E' }}>Instant Loan Eligibility Check</h1>
-            <p className="text-lg mb-2" style={{ color: '#C9D1D9' }}>Get your loan eligibility in seconds with our AI-powered assessment</p>
-            <p className="text-sm" style={{ color: '#C9D1D9' }}>No registration required • Get results instantly</p>
-          </div>
-
-          <div className="grid lg:grid-cols-2 gap-8">
-            <Card className="shadow-lg">
-              <CardHeader>
-                <CardTitle className="text-2xl">Your Details</CardTitle>
-                <CardDescription>Fill in your information to get instant eligibility assessment</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-6">
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <Label htmlFor="name">Full Name *</Label>
-                    <Input
-                      id="name"
-                      value={form.name}
-                      onChange={(e) => handleInputChange('name', e.target.value)}
-                      placeholder="Enter your full name"
-                      className="mt-1"
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="mobile">Mobile Number *</Label>
-                    <Input
-                      id="mobile"
-                      value={form.mobile}
-                      onChange={(e) => handleInputChange('mobile', e.target.value)}
-                      placeholder="10-digit mobile number"
-                      className="mt-1"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <Label htmlFor="age">Age *</Label>
-                    <Input
-                      id="age"
-                      type="number"
-                      value={form.age}
-                      onChange={(e) => handleInputChange('age', e.target.value)}
-                      placeholder="Age in years"
-                      className="mt-1"
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="income">Monthly Income (₹) *</Label>
-                    <Input
-                      id="income"
-                      type="number"
-                      value={form.income}
-                      onChange={(e) => handleInputChange('income', e.target.value)}
-                      placeholder="Monthly income"
-                      className="mt-1"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <Label htmlFor="employment">Employment Type *</Label>
-                  <Select value={form.employmentType} onValueChange={(value) => handleInputChange('employmentType', value)}>
-                    <SelectTrigger className="mt-1">
-                      <SelectValue placeholder="Select employment type" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="salaried">Salaried</SelectItem>
-                      <SelectItem value="self-employed">Self Employed</SelectItem>
-                      <SelectItem value="business">Business Owner</SelectItem>
-                      <SelectItem value="professional">Professional</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <Label htmlFor="amount">Requested Amount (₹) *</Label>
-                    <Input
-                      id="amount"
-                      type="number"
-                      value={form.requestedAmount}
-                      onChange={(e) => handleInputChange('requestedAmount', e.target.value)}
-                      placeholder="Loan amount needed"
-                      className="mt-1"
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="tenure">Tenure (Months) *</Label>
-                    <Select value={form.tenure} onValueChange={(value) => handleInputChange('tenure', value)}>
-                      <SelectTrigger className="mt-1">
-                        <SelectValue placeholder="Select tenure" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="12">12 months</SelectItem>
-                        <SelectItem value="24">24 months</SelectItem>
-                        <SelectItem value="36">36 months</SelectItem>
-                        <SelectItem value="48">48 months</SelectItem>
-                        <SelectItem value="60">60 months</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-
-                <div>
-                  <Label htmlFor="credit">Credit Score (Optional)</Label>
-                  <Input
-                    id="credit"
-                    type="number"
-                    value={form.creditScore}
-                    onChange={(e) => handleInputChange('creditScore', e.target.value)}
-                    placeholder="If known (300-900)"
-                    className="mt-1"
-                  />
-                  <p className="text-xs text-gray-500 mt-1">We'll verify your credit score if not provided</p>
-                </div>
-
-                <Button 
-                  onClick={checkEligibility}
-                  disabled={loading || !form.name || !form.mobile || !form.age || !form.income || !form.employmentType || !form.requestedAmount || !form.tenure}
-                  className="w-full text-white font-bold py-4 rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300"
-                  style={{ background: 'linear-gradient(135deg, #0047AB 0%, #00B4D8 100%)' }}
-                  size="lg"
-                >
-                  {loading ? 'AI Processing...' : 'Check My Eligibility'}
-                </Button>
-              </CardContent>
-            </Card>
-
-            <Card className="shadow-lg">
-              <CardHeader>
-                <CardTitle className="text-2xl">Eligibility Results</CardTitle>
-                <CardDescription>
-                  {loading ? 'AI is analyzing your profile...' : 'Your loan eligibility assessment will appear here'}
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                {loading && (
-                  <div className="space-y-6">
-                    <div className="text-center">
-                      <div className="w-24 h-24 mx-auto mb-4 relative">
-                        <div className="w-24 h-24 border-4 border-blue-200 rounded-full"></div>
-                        <div className="w-24 h-24 border-4 border-blue-600 rounded-full border-t-transparent animate-spin absolute top-0"></div>
-                      </div>
-                      <p className="text-lg font-medium text-gray-700">Analyzing your profile...</p>
-                      <p className="text-sm text-gray-500">This may take a few seconds</p>
-                    </div>
-                    <div>
-                      <div className="flex justify-between text-sm mb-2">
-                        <span>Progress</span>
-                        <span>{progress}%</span>
-                      </div>
-                      <Progress value={progress} className="h-3" />
-                    </div>
-                  </div>
-                )}
-
-                {result && !loading && (
-                  <div className="space-y-6">
-                    <div className="text-center">
-                      <div className="relative w-40 h-40 mx-auto mb-6">
-                        <svg className="w-40 h-40 transform -rotate-90" viewBox="0 0 120 120">
-                          <circle cx="60" cy="60" r="50" stroke="#e5e7eb" strokeWidth="8" fill="none" />
-                          <circle
-                            cx="60" cy="60" r="50"
-                            stroke={result.eligibilityPercentage >= 70 ? "#10b981" : result.eligibilityPercentage >= 50 ? "#f59e0b" : "#ef4444"}
-                            strokeWidth="8" fill="none"
-                            strokeDasharray={`${result.eligibilityPercentage * 3.14} 314`}
-                            strokeLinecap="round"
-                          />
-                        </svg>
-                        <div className="absolute inset-0 flex items-center justify-center">
-                          <div className="text-center">
-                            <div className="text-3xl font-bold">{result.eligibilityPercentage}%</div>
-                            <div className="text-sm text-gray-500">Eligible</div>
-                          </div>
-                        </div>
-                      </div>
-                      
-                      <div className="flex items-center justify-center space-x-2 mb-4">
-                        {result.status === 'APPROVED' && <CheckCircle className="w-6 h-6 text-green-600" />}
-                        {result.status === 'REJECTED' && <XCircle className="w-6 h-6 text-red-600" />}
-                        {result.status === 'REVIEW_REQUIRED' && <AlertCircle className="w-6 h-6 text-yellow-600" />}
-                        <Badge 
-                          variant={result.status === 'APPROVED' ? 'default' : result.status === 'REVIEW_REQUIRED' ? 'secondary' : 'destructive'}
-                          className="text-sm px-3 py-1"
-                        >
-                          {result.status.replace('_', ' ')}
-                        </Badge>
-                      </div>
-                      
-                      <p className="text-lg font-medium text-gray-700">Reference ID: {result.referenceId}</p>
-                    </div>
-
-                    {result.status === 'APPROVED' && (
-                      <div className="bg-green-50 p-6 rounded-lg border border-green-200">
-                        <h4 className="font-semibold text-green-800 mb-3 text-lg">Approved Loan Details</h4>
-                        <div className="grid grid-cols-2 gap-4 text-sm">
-                          <div className="bg-white p-3 rounded">
-                            <p className="text-gray-600">Amount</p>
-                            <p className="font-semibold text-lg">₹{result.recommendedAmount?.toLocaleString()}</p>
-                          </div>
-                          <div className="bg-white p-3 rounded">
-                            <p className="text-gray-600">Interest Rate</p>
-                            <p className="font-semibold text-lg">{result.interestRate}% p.a.</p>
-                          </div>
-                          <div className="bg-white p-3 rounded">
-                            <p className="text-gray-600">Tenure</p>
-                            <p className="font-semibold text-lg">{form.tenure} months</p>
-                          </div>
-                          <div className="bg-white p-3 rounded">
-                            <p className="text-gray-600">Monthly EMI</p>
-                            <p className="font-semibold text-lg">₹{result.emi?.toLocaleString()}</p>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                    <div>
-                      <h4 className="font-semibold mb-3 text-lg">AI Assessment Report</h4>
-                      <div className="bg-gray-50 p-4 rounded-lg text-sm font-mono whitespace-pre-line max-h-48 overflow-y-auto border">
-                        {result.aiReport}
-                      </div>
-                    </div>
-
-                    <div className="flex space-x-3">
-                      <Button 
-                        onClick={downloadPDF} 
-                        className="flex-1 text-white font-semibold transition-all duration-300 hover:shadow-lg hover:scale-105" 
-                        style={{ background: 'linear-gradient(135deg, #0047AB 0%, #00B4D8 100%)' }}
-                      >
-                        <Download className="w-4 h-4 mr-2" />
-                        Download Report
-                      </Button>
-                      <Button onClick={shareReference} variant="outline" className="flex-1">
-                        <Share2 className="w-4 h-4 mr-2" />
-                        Share Reference
-                      </Button>
-                    </div>
-
-                    <div className="text-center text-sm text-gray-500 bg-blue-50 p-4 rounded-lg">
-                      <p className="font-medium">Next Steps:</p>
-                      <p>Visit our branch with Reference ID for document verification and final approval.</p>
-                    </div>
-                  </div>
-                )}
-
-                {!result && !loading && (
-                  <div className="text-center text-gray-500 py-12">
-                    <div className="w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                      <CheckCircle className="w-10 h-10 text-gray-400" />
-                    </div>
-                    <p className="text-lg font-medium">Ready for Assessment</p>
-                    <p className="text-sm">Fill the form to check your eligibility</p>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          </div>
-
-          <div className="text-center mt-12 text-sm text-gray-500 bg-white p-6 rounded-lg shadow">
-            <p className="font-medium mb-2">Loanify NBFC Limited | RBI License: N-14.03268 | CIN: U65923MH2020PTC123456</p>
-            <p>This is an instant eligibility check. Final approval subject to documentation and verification.</p>
-            <p className="mt-2 text-xs">All reports generated with watermark: "Generated by AI Decision Engine"</p>
-          </div>
+          )}
         </div>
       </div>
     </div>
+  );
+}
+
+export default function EligibilityPage() {
+  return (
+    <SitePage>
+      <Suspense fallback={<p className={section}>Loading the form...</p>}>
+        <EligibilityContent />
+      </Suspense>
+    </SitePage>
   );
 }

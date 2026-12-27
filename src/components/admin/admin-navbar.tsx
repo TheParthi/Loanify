@@ -59,7 +59,7 @@ export function AdminNavbar() {
                 className="w-10 h-10 object-contain" 
               />
               <div>
-                <span className="text-xl font-bold text-slate-900">Loanify NBFC</span>
+                <span className="text-xl font-bold text-slate-900">Loanify demo</span>
                 <span className="block text-xs text-amber-600 font-medium">Admin Portal</span>
               </div>
             </Link>

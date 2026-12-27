@@ -98,7 +98,7 @@ export default function BusinessIntelligence() {
       referenceId: `BI_RPT_${Date.now()}`,
       name: 'Business Intelligence Report',
       email: 'analytics@loanify.com',
-      mobile: '1800-123-LOAN',
+      mobile: 'not a real phone line',
       loanType: 'Analytics Report',
       loanAmount: analyticsData.totalDisbursed || 0,
       creditScore: 850,

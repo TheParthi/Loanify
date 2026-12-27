@@ -13,8 +13,8 @@ export function Logo({ className }: { className?: string }) {
         className="h-12 w-12 object-contain"
       />
       <div className="flex flex-col">
-        <span className="text-xl font-bold">Loanify NBFC</span>
-        <span className="text-xs text-muted-foreground">RBI Licensed • NBFC-ND-SI • Est. 2020</span>
+        <span className="text-xl font-bold">Loanify demo</span>
+        <span className="text-xs text-muted-foreground">Student project demo, not a lender</span>
       </div>
     </Link>
   );

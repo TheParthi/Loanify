@@ -1,4 +1,16 @@
-# Loanify NBFC - AI-Driven Loan Automation System
+# Loanify
+
+**Live demo: https://theparthi.github.io/Loanify/**
+
+> Loanify is a student project. It is not a lender, it has no licence, and nothing in it is a loan offer or a credit decision. Use made-up details only.
+
+The live demo runs fully in your browser. The EMI calculator, the example eligibility rules, the admin list, the PDF summary and the CSV export work there. The document step looks at file names only, and the assistant matches keywords. The backend described below is not used by the demo.
+
+To rebuild the demo into `docs/`, run `npm ci`, then `node scripts/build-pages.mjs`.
+
+The text below is the original project write-up. Read "NBFC", "real AI" and "production-ready" there as the goals of the project, not as facts about a real company.
+
+## Original write-up: AI-Driven Loan Automation System
 
 ## 🚀 Complete System Overview
 
@@ -148,6 +160,6 @@ Frontend runs on: http://localhost:3000
 ✅ **Features**: All Requirements Implemented
 ✅ **UI/UX**: Bank-grade Professional Design
 
-THE WEBSITE LINK:- https://loanifynbfc.netlify.app/
+Older version of the site: https://loanifynbfc.netlify.app/ (it needs a local backend for some pages, and its company details, licence and customer numbers are fictional).
 
-The system is production-ready with real AI decision-making, professional UI, and complete backend integration!
+

@@ -32,7 +32,7 @@ const applicantData = {
     id: 'LA001',
     name: 'Rajesh Kumar',
     email: 'rajesh.kumar@email.com',
-    phone: '+91 98765 43210',
+    phone: 'no phone line',
     location: 'Mumbai, Maharashtra',
     amount: 500000,
     status: 'approved',

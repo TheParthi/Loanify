@@ -60,7 +60,7 @@ export default function ReportsPage() {
     
     // Create and download PDF report
     const reportContent = `
-      LOANIFY NBFC - PERFORMANCE REPORT
+      LOANIFY DEMO - PERFORMANCE REPORT
       Generated on: ${new Date().toLocaleDateString()}
       
       SUMMARY METRICS:

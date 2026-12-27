@@ -119,7 +119,7 @@ export default function RBICompliance() {
       referenceId: `RBI_COMP_${Date.now()}`,
       name: 'RBI Compliance Report',
       email: 'compliance@loanify.com',
-      mobile: '1800-123-LOAN',
+      mobile: 'not a real phone line',
       loanType: 'RBI Compliance Report',
       loanAmount: 0,
       creditScore: 850,
@@ -128,14 +128,14 @@ export default function RBICompliance() {
       recommendedAmount: 0,
       interestRate: 0,
       emi: 0,
-      aiReport: `RBI COMPLIANCE ASSESSMENT REPORT\n\nOVERALL COMPLIANCE SCORE: ${complianceData.overallScore || 0}%\n\nKEY METRICS\nCapital Adequacy Ratio: ${complianceData.capitalAdequacy || 0}% (Requirement: ≥15%)\nLiquidity Coverage Ratio: ${complianceData.liquidityRatio || 0}% (Requirement: ≥4%)\nNPA Ratio: ${complianceData.npaRatio || 0}% (Requirement: ≤3%)\nLeverage Ratio: ${complianceData.leverageRatio || 0}% (Requirement: ≥10%)\n\nCOMPLIANCE STATUS\n${complianceData.complianceChecks?.filter(check => check.status === 'compliant').length || 0} Compliant Areas\n${complianceData.complianceChecks?.filter(check => check.status === 'warning').length || 0} Areas Requiring Attention\n${complianceData.complianceChecks?.filter(check => check.status === 'non-compliant').length || 0} Non-Compliant Areas\n\nRISK ASSESSMENT\nCredit Risk: ${complianceData.riskMetrics?.creditRisk || 0}%\nOperational Risk: ${complianceData.riskMetrics?.operationalRisk || 0}%\nMarket Risk: ${complianceData.riskMetrics?.marketRisk || 0}%\nLiquidity Risk: ${complianceData.riskMetrics?.liquidityRisk || 0}%\n\nRBI REPORTING STATUS\n${complianceData.rbiReports?.filter(report => report.status === 'submitted').length || 0} Reports Submitted On Time\n${complianceData.rbiReports?.filter(report => report.status === 'pending').length || 0} Reports Pending\n\nCOMPLIANCE SUMMARY\nLoanify NBFC maintains excellent compliance with RBI guidelines and regulations. All critical parameters are within acceptable limits. Regular monitoring and proactive risk management ensure continued regulatory adherence.`,
+      aiReport: `RBI COMPLIANCE ASSESSMENT REPORT\n\nOVERALL COMPLIANCE SCORE: ${complianceData.overallScore || 0}%\n\nKEY METRICS\nCapital Adequacy Ratio: ${complianceData.capitalAdequacy || 0}% (Requirement: ≥15%)\nLiquidity Coverage Ratio: ${complianceData.liquidityRatio || 0}% (Requirement: ≥4%)\nNPA Ratio: ${complianceData.npaRatio || 0}% (Requirement: ≤3%)\nLeverage Ratio: ${complianceData.leverageRatio || 0}% (Requirement: ≥10%)\n\nCOMPLIANCE STATUS\n${complianceData.complianceChecks?.filter(check => check.status === 'compliant').length || 0} Compliant Areas\n${complianceData.complianceChecks?.filter(check => check.status === 'warning').length || 0} Areas Requiring Attention\n${complianceData.complianceChecks?.filter(check => check.status === 'non-compliant').length || 0} Non-Compliant Areas\n\nRISK ASSESSMENT\nCredit Risk: ${complianceData.riskMetrics?.creditRisk || 0}%\nOperational Risk: ${complianceData.riskMetrics?.operationalRisk || 0}%\nMarket Risk: ${complianceData.riskMetrics?.marketRisk || 0}%\nLiquidity Risk: ${complianceData.riskMetrics?.liquidityRisk || 0}%\n\nRBI REPORTING STATUS\n${complianceData.rbiReports?.filter(report => report.status === 'submitted').length || 0} Reports Submitted On Time\n${complianceData.rbiReports?.filter(report => report.status === 'pending').length || 0} Reports Pending\n\nCOMPLIANCE SUMMARY\nLoanify demo maintains excellent compliance with RBI guidelines and regulations. All critical parameters are within acceptable limits. Regular monitoring and proactive risk management ensure continued regulatory adherence.`,
       applicationDate: new Date().toISOString(),
       tenure: '0',
       branch: 'Head Office',
       officer: 'Chief Compliance Officer',
       priority: 'High',
       processingTime: 0,
-      documents: ['RBI License', 'Compliance Certificate', 'Audit Report', 'Risk Assessment']
+      documents: ['Demo data only']
     };
     
     generateProfessionalReport(reportData);
