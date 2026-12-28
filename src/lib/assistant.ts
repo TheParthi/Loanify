@@ -31,7 +31,7 @@ export function answer(question: string): Reply {
     return { text: 'Give me an amount, a rate and a length, for example: EMI for 500000 at 12% for 36 months.', link: { href: '/loans', label: 'Open the EMI calculator' } };
   }
   if (/document|paper|upload|aadhaar|pan\b/.test(q)) {
-    return { text: 'The demo asks for ID, income proof and bank statements, and checks the file names only. Use the sample files, not your own documents.', link: { href: '/upload', label: 'Open the document step' } };
+    return { text: 'The demo asks for ID, income proof and bank statements, reads them in your browser and compares them with what you entered. It cannot tell a real document from a fake one, so use test files.', link: { href: '/upload', label: 'Open the document step' } };
   }
   if (/rule|eligib|criteria|qualif|score|income/.test(q)) {
     return { text: 'The example rules: age 21 to 58, income of ₹25,000 or more a month, credit score 650 or more, a loan of ₹50,000 to ₹40,00,000, and an EMI of no more than half the income.', link: { href: '/eligibility', label: 'Try the eligibility check' } };

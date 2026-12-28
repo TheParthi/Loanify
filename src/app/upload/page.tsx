@@ -5,89 +5,110 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { CircleCheck, CircleDashed, FileText, X } from 'lucide-react';
 import { PageTitle, SitePage } from '@/components/site-shell';
+import { DocFindings } from '@/components/outcome-card';
+import { STATUS_LABEL } from '@/lib/loan-rules';
 import { panel, primaryButton, secondaryButton, section } from '@/lib/ui';
-import { findApplication, updateApplication, type DemoApplication } from '@/lib/demo-store';
+import { evaluateWithDocuments, findApplication, type DemoApplication } from '@/lib/demo-store';
+import { readDocument, sampleFiles, type DocResult } from '@/lib/document-reader';
 
-const CHECKLIST = [
-  { name: 'Identity proof', match: /aadhaar|aadhar|pan|passport|identity|\bid\b/i, sample: 'sample-identity.pdf' },
-  { name: 'Income proof', match: /salary|income|payslip|itr|form.?16/i, sample: 'sample-salary-slip.pdf' },
-  { name: 'Bank statement', match: /bank|statement/i, sample: 'sample-bank-statement.pdf' },
-];
-const kindOf = (file: string) => CHECKLIST.find((d) => d.match.test(file.replace(/[_-]/g, ' ')))?.name;
+const NEEDED = ['Identity proof', 'Income proof', 'Bank statement'];
 
 function UploadContent() {
   const id = useSearchParams().get('id');
   const [app, setApp] = useState<DemoApplication | null>(null);
-  const [files, setFiles] = useState<string[]>([]);
-  const [saved, setSaved] = useState(false);
+  const [docs, setDocs] = useState<DocResult[]>([]);
+  const [errors, setErrors] = useState<string[]>([]);
+  const [step, setStep] = useState('');
+  const [done, setDone] = useState<DemoApplication | null>(null);
 
-  useEffect(() => setApp(findApplication(id)), [id]);
+  useEffect(() => {
+    const found = findApplication(id);
+    setApp(found);
+    setDocs(found?.read || []);
+  }, [id]);
 
-  const found = CHECKLIST.filter((d) => files.some((f) => kindOf(f) === d.name)).map((d) => d.name);
-  const change = (next: string[]) => { setFiles(Array.from(new Set(next))); setSaved(false); };
+  const read = async (files: File[]) => {
+    setErrors([]);
+    setDone(null);
+    for (const file of files) {
+      try {
+        const result = await readDocument(file, app?.form || null, (s) => setStep(`${s}: ${file.name}`));
+        setDocs((now) => [...now.filter((d) => d.file !== result.file), result]);
+      } catch (e: any) {
+        setErrors((now) => [...now, `${file.name} was not read. ${e?.message || 'Try another file.'}`]);
+      }
+    }
+    setStep('');
+  };
+  const samples = async () => { setStep('Making three sample files'); await read(await sampleFiles(app?.form || null)); };
 
   return (
     <div className={section}>
-      <PageTitle title="Document step">Please do not choose real documents. Only the file name is looked at: files are never opened, read or sent.</PageTitle>
-      <div className="grid items-start gap-8 lg:grid-cols-2">
+      <PageTitle title="Documents">Your files are opened and read in this browser. They are not uploaded, and only the results below are kept. Use test files: this is a student project.</PageTitle>
+      <div className="grid items-start gap-8 lg:grid-cols-[3fr_2fr]">
         <div className={panel}>
           <h2 className="text-2xl font-bold text-[#1E1E1E]">Files</h2>
           <div className="mt-4 flex flex-col gap-3 sm:flex-row">
-            <button type="button" onClick={() => change([...files, ...CHECKLIST.map((d) => d.sample)])} className={primaryButton}>Use the sample files</button>
-            <label className={`${secondaryButton} cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#0047AB]`}>
-              Choose a test file
-              <input type="file" multiple className="sr-only" onChange={(e) => { change([...files, ...Array.from(e.target.files || []).map((f) => f.name)]); e.target.value = ''; }} />
+            <label className={`${primaryButton} cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#0047AB] ${step ? 'pointer-events-none opacity-50' : ''}`}>
+              Choose files
+              <input type="file" multiple disabled={!!step} accept=".pdf,image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => { const f = Array.from(e.target.files || []); e.target.value = ''; read(f); }} />
             </label>
+            <button type="button" disabled={!!step} onClick={samples} className={secondaryButton}>Use three sample files</button>
           </div>
-          {files.length === 0 ? (
-            <p className="mt-6 text-slate-600">No files yet. The sample files are the quickest way to see this step.</p>
-          ) : (
-            <ul className="mt-6 divide-y divide-slate-200">
-              {files.map((f) => (
-                <li key={f} className="flex items-center gap-3 py-2">
-                  <FileText className="h-5 w-5 shrink-0 text-[#0047AB]" aria-hidden="true" />
-                  <div className="min-w-0 flex-1">
-                    <p className="break-all font-medium text-[#1E1E1E]">{f}</p>
-                    <p className="text-sm text-slate-600">{kindOf(f) ? `The name looks like: ${kindOf(f)}` : 'The name does not match anything on the list'}</p>
+          <p className="mt-3 text-slate-600">PDF, PNG, JPG or WebP, up to 10 MB each. English text only.</p>
+          <p role="status" className="mt-2 min-h-[1.5rem] break-words font-medium text-[#0047AB]">{step}</p>
+          {errors.map((e) => <p key={e} role="alert" className="mt-2 break-words font-medium text-red-800">{e}</p>)}
+          {docs.length > 0 && (
+            <ul className="mt-4 divide-y divide-slate-200">
+              {docs.map((d) => (
+                <li key={d.file} className="py-4">
+                  <div className="flex items-center gap-3">
+                    <FileText className="h-5 w-5 shrink-0 text-[#0047AB]" aria-hidden="true" />
+                    <div className="min-w-0 flex-1">
+                      <p className="break-all font-semibold text-[#1E1E1E]">{d.kind || 'Not recognised'}</p>
+                      <p className="break-all text-sm text-slate-600">{d.file}{d.how === 'picture' && ', read from a picture, so mistakes are more likely'}</p>
+                    </div>
+                    <button type="button" onClick={() => { setDocs(docs.filter((x) => x !== d)); setDone(null); }} aria-label={`Remove ${d.file}`} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#0047AB]">
+                      <X className="h-5 w-5" aria-hidden="true" />
+                    </button>
                   </div>
-                  <button type="button" onClick={() => change(files.filter((x) => x !== f))} aria-label={`Remove ${f}`} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#0047AB]">
-                    <X className="h-5 w-5" aria-hidden="true" />
-                  </button>
+                  <DocFindings findings={d.findings} />
                 </li>
               ))}
             </ul>
           )}
         </div>
 
-        <div className={panel} aria-live="polite">
-          <h2 className="text-2xl font-bold text-[#1E1E1E]">Checklist: {found.length} of {CHECKLIST.length}</h2>
+        <div className={panel}>
+          <h2 className="text-2xl font-bold text-[#1E1E1E]">What is needed</h2>
           <ul className="mt-4 space-y-3">
-            {CHECKLIST.map((d) => {
-              const ok = found.includes(d.name);
+            {NEEDED.map((name) => {
+              const ok = docs.some((d) => d.kind === name);
               return (
-                <li key={d.name} className="flex items-center gap-3 text-slate-800">
+                <li key={name} className="flex items-center gap-3 text-slate-800">
                   {ok ? <CircleCheck className="h-6 w-6 text-green-700" aria-hidden="true" /> : <CircleDashed className="h-6 w-6 text-slate-500" aria-hidden="true" />}
-                  {d.name}: {ok ? 'added' : 'missing'}
+                  {name}: {ok ? 'found' : 'missing'}
                 </li>
               );
             })}
           </ul>
           {app ? (
             <>
-              <button type="button" disabled={found.length === 0} onClick={() => { updateApplication(app.id, { documents: found }); setSaved(true); }} className={`${primaryButton} mt-6 w-full`}>
-                Attach to {app.id}
+              <button type="button" disabled={!docs.length || !!step} onClick={() => setDone(evaluateWithDocuments(app.id, docs))} className={`${primaryButton} mt-6 w-full`}>
+                Run the check with these documents
               </button>
-              {saved && (
-                <p className="mt-3 text-slate-700">
-                  Attached. <Link href={`/result?id=${app.id}`} className="inline-flex min-h-[44px] items-center font-semibold text-[#0047AB] underline underline-offset-4">See the outcome</Link>
+              {done && (
+                <p role="status" className="mt-3 text-slate-700">
+                  {STATUS_LABEL[done.status]}. <Link href={`/result?id=${app.id}`} className="inline-flex min-h-[44px] items-center font-semibold text-[#0047AB] underline underline-offset-4">See every step</Link>
                 </p>
               )}
             </>
           ) : (
             <p className="mt-6 text-slate-600">
-              To attach these to an application, <Link href="/eligibility" className="font-semibold text-[#0047AB] underline underline-offset-4">run a check first</Link>.
+              To compare these with an application, <Link href="/eligibility" className="font-semibold text-[#0047AB] underline underline-offset-4">run a check first</Link>.
             </p>
           )}
+          <p className="mt-6 text-slate-600">This compares what is written in the files. It cannot tell a real document from a fake one, and it does not contact any bank, employer or government office.</p>
         </div>
       </div>
     </div>

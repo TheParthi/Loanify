@@ -1,5 +1,6 @@
 // Applications live in this browser only. Nothing is sent to a server.
-import { assess, type Assessment, type DemoStatus, type EligibilityForm } from './loan-rules';
+import type { DocResult } from './document-reader';
+import { STATUS_LABEL, assess, inr, type Assessment, type DemoStatus, type EligibilityForm } from './loan-rules';
 
 export interface DemoApplication {
   id: string;
@@ -9,7 +10,12 @@ export interface DemoApplication {
   result: Assessment;
   status: DemoStatus;
   documents: string[];
+  /** What was found in each document. Never the file or its text. */
+  read?: DocResult[];
+  log?: LogEntry[];
 }
+
+export interface LogEntry { time: string; step: string; text: string }
 
 const KEY = 'loanify-demo-applications';
 
@@ -52,9 +58,49 @@ export function addApplication(form: EligibilityForm): DemoApplication {
     result,
     status: result.status,
     documents: [],
+    log: [
+      entry('Details', 'Name, age, income, credit score, amount and length were entered.'),
+      entry('Rules', rulesText(result)),
+      entry('Outcome', STATUS_LABEL[result.status] + '.'),
+    ],
   };
   save([app, ...loadApplications()]);
   return app;
+}
+
+const entry = (step: string, text: string): LogEntry => ({ time: new Date().toISOString(), step, text });
+const rulesText = (r: Assessment) => {
+  const failed = r.checks.filter((c) => !c.ok).map((c) => c.label.toLowerCase());
+  return failed.length ? `Failed: ${failed.join(', ')}.` : `All ${r.checks.length} rules passed.`;
+};
+
+/** Runs the whole check again with what the documents say, the way the original server's agents did. */
+export function evaluateWithDocuments(id: string, read: DocResult[]): DemoApplication | null {
+  const app = findApplication(id);
+  if (!app) return null;
+  const kinds = Array.from(new Set(read.map((d) => d.kind).filter(Boolean))) as string[];
+  const problems = read.flatMap((d) => d.findings.filter((f) => !f.ok));
+  const stated = Number(app.form.income);
+  const shown = read.filter((d) => d.income !== undefined).map((d) => d.income!);
+  // A payslip can lower the income used, never raise it.
+  const income = shown.length ? Math.min(stated, ...shown) : stated;
+  const lowered = income < stated * 0.9;
+  const result = assess(lowered ? { ...app.form, income: String(income) } : app.form);
+  const status: DemoStatus = result.status === 'approved' && (problems.length || kinds.length < 3) ? 'review' : result.status;
+  const log = [
+    ...(app.log || []),
+    entry('Documents', `${read.length} read. ${kinds.length ? `Recognised: ${kinds.join(', ').toLowerCase()}.` : 'None recognised.'} ${problems.length ? `${problems.length} to look at.` : 'No problems found.'}`),
+    entry('Rules', `${lowered ? `Used ${inr(income)} from the payslip as income. ` : ''}${rulesText(result)}`),
+    entry('Outcome', `${STATUS_LABEL[status]}.${status !== result.status ? (problems.length ? ' A person should look at the document problems.' : ' Some documents are missing.') : ''}`),
+  ];
+  updateApplication(id, { read, documents: kinds, result, status, log });
+  return findApplication(id);
+}
+
+/** An admin's own decision, kept in the history. */
+export function decide(id: string, status: DemoStatus): DemoApplication[] {
+  const app = findApplication(id);
+  return updateApplication(id, { status, log: [...(app?.log || []), entry('Admin', `Changed to: ${STATUS_LABEL[status].toLowerCase()}.`)] });
 }
 
 export function updateApplication(id: string, change: Partial<DemoApplication>): DemoApplication[] {

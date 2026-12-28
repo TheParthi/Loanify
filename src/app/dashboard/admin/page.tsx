@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { PageTitle, SitePage } from '@/components/site-shell';
 import { field, panel, secondaryButton, section } from '@/lib/ui';
-import { loadApplications, resetApplications, updateApplication, type DemoApplication } from '@/lib/demo-store';
+import { decide, loadApplications, resetApplications, type DemoApplication } from '@/lib/demo-store';
 import { LOAN_TYPES, inr, type DemoStatus } from '@/lib/loan-rules';
 
 const STATUS: Record<DemoStatus, { label: string; tone: string }> = {
@@ -16,6 +16,43 @@ const STATUS: Record<DemoStatus, { label: string; tone: string }> = {
 
 // Quote every cell, and stop a typed name from running as a spreadsheet formula.
 const cell = (v: string) => `"${(/^[=+\-@\t\r]/.test(v) ? `'${v}` : v).replace(/"/g, '""')}"`;
+
+const REASONS = ['Age', 'Monthly income', 'Credit score', 'Loan amount', 'EMI compared with income', 'Loan compared with income'];
+
+function Report({ apps }: { apps: DemoApplication[] }) {
+  if (!apps.length) return null;
+  const approved = apps.filter((a) => a.status === 'approved');
+  const sum = (list: DemoApplication[], f: (a: DemoApplication) => number) => list.reduce((t, a) => t + f(a), 0);
+  const failed = REASONS.map((r) => [r, apps.filter((a) => a.result.checks.some((c) => c.label === r && !c.ok)).length] as const).filter(([, n]) => n).sort((a, b) => b[1] - a[1]);
+  const facts = [
+    ['Approved', `${Math.round((approved.length / apps.length) * 100)}%`],
+    ['Asked for', inr(sum(apps, (a) => Number(a.form.requestedAmount)))],
+    ['Approved amount', inr(sum(approved, (a) => a.result.amount || Number(a.form.requestedAmount)))],
+    ['Average credit score', String(Math.round(sum(apps, (a) => Number(a.form.creditScore)) / apps.length))],
+  ];
+  return (
+    <section className={`${panel} mb-6`} aria-labelledby="report">
+      <h2 id="report" className="text-2xl font-bold text-[#1E1E1E]">Report</h2>
+      <dl className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {facts.map(([k, v]) => <div key={k}><dt className="text-slate-600">{k}</dt><dd className="break-words text-xl font-bold text-[#1E1E1E]">{v}</dd></div>)}
+      </dl>
+      {failed.length > 0 && (
+        <>
+          <h3 className="mt-6 font-semibold text-[#1E1E1E]">Rules that failed</h3>
+          <ul className="mt-2 space-y-2">
+            {failed.map(([r, n]) => (
+              <li key={r} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2rem] items-center gap-3 text-slate-700">
+                <span>{r}</span>
+                <span className="h-3 rounded bg-slate-200" aria-hidden="true"><span className="block h-3 rounded bg-[#0047AB]" style={{ width: `${(n / apps.length) * 100}%` }} /></span>
+                <span className="text-right font-semibold">{n}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  );
+}
 
 export default function AdminDashboard() {
   const router = useRouter();
@@ -28,7 +65,11 @@ export default function AdminDashboard() {
       router.replace('/login');
       return;
     }
-    setApps(loadApplications());
+    const refresh = () => setApps(loadApplications());
+    refresh();
+    // Checks made in another tab appear at once.
+    window.addEventListener('storage', refresh);
+    return () => window.removeEventListener('storage', refresh);
   }, [router]);
 
   const shown = useMemo(
@@ -84,6 +125,8 @@ export default function AdminDashboard() {
               <button type="button" onClick={signOut} className={secondaryButton}>Sign out</button>
             </div>
 
+            <Report apps={apps} />
+
             {shown.length === 0 ? (
               <div className={panel}><p className="text-slate-700">Nothing matches. Clear the search or choose another status.</p></div>
             ) : (
@@ -101,8 +144,8 @@ export default function AdminDashboard() {
                       <p>{a.documents.length ? `Documents: ${a.documents.join(', ')}` : 'No documents added'}</p>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      <button type="button" disabled={a.status === 'approved'} onClick={() => setApps(updateApplication(a.id, { status: 'approved' }))} aria-label={`Approve ${a.form.name} in the demo`} className={secondaryButton}>Approve</button>
-                      <button type="button" disabled={a.status === 'rejected'} onClick={() => setApps(updateApplication(a.id, { status: 'rejected' }))} aria-label={`Reject ${a.form.name} in the demo`} className={secondaryButton}>Reject</button>
+                      <button type="button" disabled={a.status === 'approved'} onClick={() => setApps(decide(a.id, 'approved'))} aria-label={`Approve ${a.form.name} in the demo`} className={secondaryButton}>Approve</button>
+                      <button type="button" disabled={a.status === 'rejected'} onClick={() => setApps(decide(a.id, 'rejected'))} aria-label={`Reject ${a.form.name} in the demo`} className={secondaryButton}>Reject</button>
                       <Link href={`/result?id=${a.id}`} className={secondaryButton}>Details</Link>
                     </div>
                   </li>

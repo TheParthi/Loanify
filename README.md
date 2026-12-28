@@ -4,7 +4,14 @@
 
 > Loanify is a student project. It is not a lender, it has no licence, and nothing in it is a loan offer or a credit decision. Use made-up details only.
 
-The live demo runs fully in your browser. The EMI calculator, the example eligibility rules, the admin list, the PDF summary and the CSV export work there. The document step looks at file names only, and the assistant matches keywords. The backend described below is not used by the demo.
+The live demo runs fully in your browser:
+
+- **Check** a loan against six example rules, with the EMI, what failed, and what would change the result
+- **Documents:** choose an ID, payslip and bank statement (PDF or picture). The page reads them, compares the name, age and income with what was entered, and runs the check again. A lower payslip amount replaces the income you typed
+- **History** of every step for each application, and a PDF summary
+- **Admin demo:** report, search, approve or reject, and CSV export
+
+Files are never uploaded. Only the findings are saved in your browser, not the file or full ID numbers. To read a picture or a scan, the page first downloads a text reader. It cannot tell a real document from a fake one, reads English only, and contacts no bank or government office. The assistant matches keywords. The admin sign-in protects nothing. The backend described below is not used by the demo.
 
 To rebuild the demo into `docs/`, run `npm ci`, then `node scripts/build-pages.mjs`.
 

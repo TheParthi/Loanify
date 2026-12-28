@@ -51,6 +51,30 @@ export function calculateEMI(amount: number, months: number, annualRate: number)
   return Math.round((amount * r * f) / (f - 1));
 }
 
+/** The biggest loan these rules allow for an income and length. */
+export function mostAllowed(income: number, months: number): number {
+  const r = 0.01, f = Math.pow(1 + r, months);
+  const byEmi = (income * 0.5 * (f - 1)) / (r * f);
+  return Math.floor(Math.min(byEmi, income * 120, 4000000) / 1000) * 1000;
+}
+
+export function advice(app: { status: DemoStatus; result: Assessment; form: EligibilityForm; documents: string[]; read?: { findings: { ok: boolean }[]; income?: number }[] }): string[] {
+  if (app.status === 'approved') return [];
+  const failed = new Set(app.result.checks.filter((c) => !c.ok).map((c) => c.label)), out: string[] = [];
+  const income = Math.min(Number(app.form.income), ...(app.read || []).map((d) => d.income ?? Infinity));
+  if (failed.has('Credit score')) out.push('A credit score of 650 or more.');
+  if (failed.has('Monthly income')) out.push('A monthly income of ₹25,000 or more.');
+  if (failed.has('Loan amount') || failed.has('EMI compared with income') || failed.has('Loan compared with income')) {
+    const most = mostAllowed(income, Number(app.form.tenure));
+    out.push(most >= 50000 ? `A loan of ${inr(most)} or less over ${app.form.tenure} months.` : `At this income and length, even the smallest loan of ₹50,000 is too much. A longer time to repay would help.`);
+  }
+  if (failed.has('Age')) out.push('The age rule cannot be changed. It is 21 to 58.');
+  if (app.read?.some((d) => d.findings.some((f) => !f.ok))) out.push('Fixing the document points marked “Check this”.');
+  if (app.read && app.documents.length < 3) out.push('Adding the missing documents.');
+  if (!out.length && app.status === 'review') out.push('A credit score of 700 or more, with a monthly payment of 40% of income or less.');
+  return out;
+}
+
 export function assess(form: EligibilityForm): Assessment {
   const income = Number(form.income);
   const amount = Number(form.requestedAmount);

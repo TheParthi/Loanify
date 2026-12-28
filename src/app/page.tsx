@@ -6,7 +6,7 @@ import { primaryButton, secondaryButton, section } from '@/lib/ui';
 
 const STEPS = [
   { icon: SlidersHorizontal, title: 'Check eligibility', text: 'Enter made-up details and see which example rules pass and which fail.', href: '/eligibility', link: 'Start a check' },
-  { icon: FileText, title: 'Add documents', text: 'Try the document step with sample files. Only file names are checked.', href: '/upload', link: 'Try the document step' },
+  { icon: FileText, title: 'Add documents', text: 'Read an ID, payslip and bank statement in your browser and compare them with your details.', href: '/upload', link: 'Try the document step' },
   { icon: LayoutDashboard, title: 'Review as an admin', text: 'Your check appears in the admin list, where you can change its outcome.', href: '/login', link: 'Open the admin demo' },
   { icon: Calculator, title: 'Compare loan types', text: 'See four example loan types and what each would cost a month.', href: '/loans', link: 'Compare loans' },
 ];

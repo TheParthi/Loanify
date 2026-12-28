@@ -4,13 +4,14 @@ import { panel, section } from '@/lib/ui';
 const REAL = [
   'The EMI calculator and the six example rules, which run in your browser',
   'Saving your checks in this browser, and reviewing them in the admin list',
-  'The PDF summary and the CSV export',
+  'Reading PDFs and pictures you choose, and comparing the name, age and income with your details',
+  'The admin report, the PDF summary and the CSV export',
 ];
 const PRETEND = [
   'The lender. Loanify has no licence, no customers and no money to lend',
   'The rules, rates and loan types, which were invented for the project',
   'The three sample applicants in the admin list',
-  'The document step, which looks at file names only',
+  'Proof that a document is genuine. It only compares what is written, so a fake could pass',
   'The assistant, which matches keywords and is not an AI model',
 ];
 

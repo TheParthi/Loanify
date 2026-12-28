@@ -1,6 +1,6 @@
 import jsPDF from 'jspdf';
 import type { DemoApplication } from './demo-store';
-import { LOAN_TYPES, STATUS_LABEL } from './loan-rules';
+import { LOAN_TYPES, STATUS_LABEL, advice } from './loan-rules';
 
 // The built-in PDF font has no rupee sign, so amounts use "Rs.".
 const rs = (n: number) => `Rs. ${Math.round(n).toLocaleString('en-IN')}`;
@@ -30,7 +30,6 @@ function markPages(doc: jsPDF) {
 export function downloadDemoReport(app: DemoApplication) {
   const doc = new jsPDF('p', 'mm', 'a4');
   const { form, result } = app;
-  markPages(doc);
 
   let y = 28;
   const heading = (text: string) => {
@@ -49,6 +48,7 @@ export function downloadDemoReport(app: DemoApplication) {
     const lines = doc.splitTextToSize(value, 115);
     doc.text(lines, 75, y);
     y += 6 * lines.length;
+    if (y > 265) { doc.addPage(); y = 28; }
   };
 
   doc.setFont('helvetica', 'bold');
@@ -81,6 +81,18 @@ export function downloadDemoReport(app: DemoApplication) {
     row('Example EMI', `${rs(result.emi)} a month`);
     row('Total repaid', rs(result.emi * Number(form.tenure)));
   }
+  const plain = (t: string) => t.replace(/₹/g, 'Rs. ').replace(/[“”]/g, '"');
+  if (app.read?.length) {
+    y += 4;
+    heading('Documents read in the browser');
+    app.read.forEach((d) => d.findings.forEach((f, i) => row(i ? '' : d.kind || 'Not recognised', (f.ok ? '' : 'Check: ') + plain(f.text))));
+  }
+  if (advice(app).length) {
+    y += 4;
+    heading('What would change this');
+    advice(app).forEach((a) => row('', plain(a)));
+  }
+  markPages(doc);
   doc.save(`loanify-demo-${app.id}.pdf`);
 }
 

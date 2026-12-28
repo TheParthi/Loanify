@@ -4,10 +4,13 @@ import { execSync } from 'node:child_process';
 import { cpSync, existsSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 
 const PUBLISH = [
-  '_next', 'index.html', 'index.txt', '404.html', '404', 'favicon.ico', 'logo.png',
+  '_next', 'index.html', 'index.txt', '404.html', '404', 'favicon.ico', 'logo.png', 'pdf.worker.min.mjs',
   'loans', 'eligibility', 'result', 'upload', 'chat', 'about', 'contact', 'login', 'dashboard',
 ];
 const KEEP = ['blueprint.md'];
+
+// The PDF reader runs in its own worker file, served next to the pages.
+cpSync('node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs', 'public/pdf.worker.min.mjs');
 
 execSync('npx next build', {
   stdio: 'inherit',
