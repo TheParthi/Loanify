@@ -50,4 +50,5 @@ Thumbs.db
 
 # Cache
 .cache/
-*.tsbuildinfo/public/pdf.worker.min.mjs
+*.tsbuildinfo
+/public/pdf.worker.min.mjs
